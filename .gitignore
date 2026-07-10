@@ -1,0 +1,30 @@
+# Secrets — NEVER commit these
+.env
+.env.dev
+.env.local
+.env.*
+
+# Virtual environments
+myenv/
+myebv/
+mynev/
+venv/
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Saved sessions and persisted data
+sessions/
+
+# Tools and configs
+ngrok.exe
+*.yml
+*.yaml
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+.vscode/

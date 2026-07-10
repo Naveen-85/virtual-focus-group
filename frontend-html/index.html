@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Virtual Focus Group — Marketing Intelligence</title>
+<script src="https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Syne:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:       #0f0f11;
+    --ink-mid:   #4a4a55;
+    --ink-soft:  #9898a8;
+    --surface:   #ffffff;
+    --layer:     #f5f5f8;
+    --border:    #e2e2ea;
+    --accent:    #5B4CF5;
+    --accent-lt: #ede9fe;
+    --accent-dk: #3b30d4;
+    --green:     #16a34a;
+    --green-lt:  #dcfce7;
+    --amber:     #b45309;
+    --amber-lt:  #fef3c7;
+    --red:       #dc2626;
+    --red-lt:    #fee2e2;
+    --r:         10px;
+    --r-lg:      16px;
+    --shadow:    0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.04);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',sans-serif;background:var(--layer);color:var(--ink);min-height:100vh;font-size:15px;line-height:1.6}
+  a{color:var(--accent);text-decoration:none}
+
+  /* ── Auth screen ── */
+  #authScreen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:32px;padding:24px}
+  .auth-card{background:var(--surface);border-radius:var(--r-lg);padding:48px 40px;text-align:center;max-width:440px;width:100%;box-shadow:var(--shadow)}
+  .auth-logo{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--accent);letter-spacing:-0.5px;margin-bottom:24px}
+  .auth-logo span{color:var(--ink)}
+  .auth-card h1{font-size:26px;font-weight:600;letter-spacing:-0.5px;margin-bottom:8px}
+  .auth-card p{color:var(--ink-mid);font-size:14px;margin-bottom:32px}
+  .ms-btn{display:flex;align-items:center;gap:12px;padding:12px 24px;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;font-family:'Inter',sans-serif;font-size:14px;font-weight:500;cursor:pointer;color:var(--ink);transition:all .15s;width:100%;justify-content:center}
+  .ms-btn:hover{border-color:var(--accent);background:var(--accent-lt)}
+  .ms-btn svg{width:20px;height:20px;flex-shrink:0}
+
+  /* ── App shell ── */
+  #app{display:none;flex-direction:column;min-height:100vh}
+  .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+  .logo{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;color:var(--accent);letter-spacing:-0.3px}
+  .logo span{color:var(--ink)}
+  .user-pill{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-mid)}
+  .avatar-sm{width:28px;height:28px;border-radius:50%;background:var(--accent-lt);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600}
+  .signout{font-size:12px;color:var(--ink-soft);cursor:pointer;padding:4px 8px;border-radius:6px;border:none;background:none;font-family:inherit}
+  .signout:hover{background:var(--layer)}
+
+  .main{flex:1;max-width:1080px;margin:0 auto;padding:32px 24px;width:100%}
+
+  /* ── Steps ── */
+  .steps-nav{display:flex;gap:4px;margin-bottom:32px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:4px}
+  .step-btn{flex:1;padding:8px 4px;border:none;background:none;font-family:'Inter',sans-serif;font-size:13px;font-weight:500;cursor:pointer;border-radius:6px;color:var(--ink-soft);transition:all .15s}
+  .step-btn.active{background:var(--accent);color:#fff}
+  .step-btn.done{color:var(--accent)}
+
+  .panel{display:none}.panel.active{display:block}
+
+  /* ── Section headers ── */
+  .section-head{margin-bottom:20px}
+  .section-head h2{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;letter-spacing:-0.3px;margin-bottom:4px}
+  .section-head p{font-size:13px;color:var(--ink-mid)}
+
+  /* ── Persona grid ── */
+  .filter-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  .filter-tag{padding:5px 14px;border-radius:999px;border:1px solid var(--border);font-size:12px;cursor:pointer;background:var(--surface);color:var(--ink-mid);transition:all .15s}
+  .filter-tag.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .count-row{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--surface);border-radius:var(--r);margin-bottom:12px;font-size:13px;border:1px solid var(--border)}
+  .count-row strong{color:var(--ink)}
+  .selected-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;min-height:24px}
+  .chip{display:flex;align-items:center;gap:6px;padding:4px 10px;background:var(--accent-lt);color:var(--accent-dk);border-radius:999px;font-size:12px;font-weight:500}
+  .chip button{background:none;border:none;color:var(--accent);cursor:pointer;font-size:16px;line-height:1;padding:0;font-family:inherit}
+  .persona-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:10px}
+  .p-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px;cursor:pointer;transition:all .15s;position:relative}
+  .p-card:hover{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-lt)}
+  .p-card.sel{border-color:var(--accent);background:var(--accent-lt)}
+  .p-card.sel .p-name{color:var(--accent-dk)}
+  .check{position:absolute;top:10px;right:10px;width:18px;height:18px;border-radius:50%;background:var(--accent);display:none;align-items:center;justify-content:center}
+  .p-card.sel .check{display:flex}
+  .check svg{width:10px;height:10px;stroke:#fff;stroke-width:2.5;fill:none}
+  .avatar-lg{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;margin-bottom:10px}
+  .p-name{font-size:13px;font-weight:600;margin-bottom:2px}
+  .p-role{font-size:11px;color:var(--ink-mid);margin-bottom:8px}
+  .p-workplace{font-size:11px;color:var(--ink-soft);margin:-4px 0 8px;line-height:1.35}
+  .p-tags{display:flex;flex-wrap:wrap;gap:3px}
+  .tag{font-size:10px;padding:2px 7px;border-radius:999px;background:var(--layer);color:var(--ink-mid)}
+  .edit-btn{position:absolute;bottom:10px;right:10px;background:none;border:none;cursor:pointer;color:var(--ink-soft);padding:2px}
+  .edit-btn:hover{color:var(--accent)}
+  .edit-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
+
+  /* ── Edit drawer ── */
+  .drawer{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:20px;margin-bottom:16px;display:none}
+  .drawer.open{display:block}
+  .drawer-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  .drawer-title{font-size:14px;font-weight:600}
+  .field-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+  .field-group label{display:block;font-size:11px;color:var(--ink-mid);margin-bottom:4px;font-weight:500;text-transform:uppercase;letter-spacing:.4px}
+  .field-group input,.field-group select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:'Inter',sans-serif;background:var(--surface);color:var(--ink)}
+  .field-group input:focus,.field-group select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-lt)}
+  .trait-section-label{font-size:11px;color:var(--ink-mid);font-weight:500;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px}
+  .trait-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .trait-row label{width:110px;font-size:12px;color:var(--ink-mid);flex-shrink:0}
+  .trait-row input[type=range]{flex:1;accent-color:var(--accent)}
+  .trait-val{font-size:12px;font-weight:600;color:var(--accent);width:20px;text-align:right}
+
+  /* ── Forms ── */
+  .form-group{margin-bottom:16px}
+  .form-group label{display:block;font-size:12px;font-weight:500;color:var(--ink-mid);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px}
+  .form-group input,.form-group textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r);font-family:'Inter',sans-serif;font-size:14px;background:var(--surface);color:var(--ink);transition:border .15s}
+  .form-group input:focus,.form-group textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-lt)}
+  .form-group textarea{min-height:80px;resize:vertical}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+  /* ── Members panel ── */
+  .members-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-bottom:20px}
+  .member-mini{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px}
+  .member-mini .avatar-lg{width:30px;height:30px;font-size:11px;margin:0;flex-shrink:0}
+  .brief-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:20px;font-size:14px}
+  .brief-box h3{font-size:15px;font-weight:600;margin-bottom:6px}
+  .brief-box p{color:var(--ink-mid);font-size:13px}
+
+  /* ── Results ── */
+  .results-feed{display:flex;flex-direction:column;gap:12px}
+  .fb-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:20px}
+  .fb-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .fb-body{font-size:14px;line-height:1.7;color:var(--ink)}
+  .scores{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .score-pill{font-size:12px;font-weight:500;padding:4px 12px;border-radius:999px}
+  .s-hi{background:var(--green-lt);color:var(--green)}
+  .s-md{background:var(--amber-lt);color:var(--amber)}
+  .s-lo{background:var(--red-lt);color:var(--red)}
+  .thinking{display:flex;align-items:center;gap:8px;color:var(--ink-soft);font-size:13px;padding:8px 0}
+  .dots span{width:5px;height:5px;border-radius:50%;background:var(--ink-soft);display:inline-block;margin-right:3px;animation:bop 1s infinite}
+  .dots span:nth-child(2){animation-delay:.2s}
+  .dots span:nth-child(3){animation-delay:.4s}
+  @keyframes bop{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+
+  /* ── Group conversation ── */
+  .conversation-feed{display:flex;flex-direction:column;gap:12px;max-height:620px;overflow:auto;padding:4px 4px 12px;scroll-behavior:smooth}
+  .turn{display:flex;gap:10px;align-items:flex-start}
+  .turn.mod{justify-content:flex-end}
+  .turn.system{justify-content:center}
+  .turn-bubble{max-width:78%;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}
+  .turn.mod .turn-bubble{background:var(--accent);color:#fff;border-color:transparent}
+  .turn.system .turn-bubble{background:transparent;box-shadow:none;border:none;color:var(--ink-soft);font-size:12px;text-align:center;padding:4px 8px}
+  .turn-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--ink-soft);margin-bottom:5px}
+  .turn.mod .turn-meta{color:rgba(255,255,255,.78)}
+  .turn-text{font-size:14px;line-height:1.65;white-space:pre-wrap}
+  .turn-files{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .file-pill{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.18);font-size:11px;line-height:1.35}
+  .turn:not(.mod) .file-pill{background:var(--layer);color:var(--ink-mid)}
+  .mod-file-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 8px}
+  .mod-file-list{display:flex;gap:6px;flex-wrap:wrap;min-height:22px}
+  .mod-file-chip{display:inline-flex;align-items:center;gap:6px;max-width:220px;padding:4px 8px;border-radius:999px;background:var(--accent-lt);color:var(--accent-dk);font-size:11px}
+  .mod-file-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mod-file-chip button{border:none;background:transparent;color:var(--accent);cursor:pointer;font-size:14px;line-height:1;padding:0}
+  .relation-pill{font-size:10px;padding:2px 7px;border-radius:999px;background:var(--accent-lt);color:var(--accent-dk)}
+  .moderation-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;margin-top:16px}
+  .mod-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .mod-tabs .btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .summary-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;margin-top:16px;display:none}
+  .summary-panel h3{font-size:15px;margin-bottom:8px}
+  .summary-panel pre{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.6;color:var(--ink-mid)}
+  .btn-end{background:var(--red);color:#fff;border-color:transparent}
+  .btn-end:hover:not(:disabled){background:#b91c1c}
+
+  /* ── Action row ── */
+  .action-row{display:flex;justify-content:flex-end;gap:8px;margin-top:24px;flex-wrap:wrap}
+  .btn{padding:9px 20px;border-radius:8px;font-family:'Inter',sans-serif;font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--ink);transition:all .15s}
+  .btn:hover{background:var(--layer)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn-primary{background:var(--accent);color:#fff;border-color:transparent}
+  .btn-primary:hover:not(:disabled){background:var(--accent-dk)}
+  .post-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px;padding-top:20px;border-top:1px solid var(--border)}
+
+  /* ── Toast ── */
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;padding:10px 20px;border-radius:8px;font-size:13px;transition:transform .3s;z-index:999;pointer-events:none}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+
+  @media(max-width:600px){.form-grid,.field-grid{grid-template-columns:1fr}.persona-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.steps-nav .step-btn{font-size:11px}}
+</style>
+</head>
+<body>
+
+<!-- ── Auth screen ─────────────────────────────────────────────── -->
+<div id="authScreen">
+  <div class="auth-card">
+    <div class="auth-logo">focus<span>group</span></div>
+    <h1>Marketing Intelligence</h1>
+    <p>Sign in with your Microsoft account to access the virtual focus group tool.</p>
+    <button class="ms-btn" onclick="signIn()">
+      <svg viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1" y="1" width="9" height="9" fill="#f25022"/>
+        <rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
+        <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/>
+        <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
+      </svg>
+      Sign in with Microsoft
+    </button>
+  </div>
+</div>
+
+<!-- ── App ─────────────────────────────────────────────────────── -->
+<div id="app">
+  <nav class="topbar">
+    <div class="logo">focus<span>group</span></div>
+    <div class="user-pill">
+      <div class="avatar-sm" id="userInitials">?</div>
+      <span id="userName"></span>
+      <button class="signout" onclick="signOut()">Sign out</button>
+    </div>
+  </nav>
+
+  <main class="main">
+    <!-- Step nav -->
+    <div class="steps-nav">
+      <button class="step-btn active" id="sn0" onclick="goTo(0)">1 · Build group</button>
+      <button class="step-btn" id="sn1" onclick="goTo(1)">2 · Campaign brief</button>
+      <button class="step-btn" id="sn2" onclick="goTo(2)">3 · Confirm</button>
+      <button class="step-btn" id="sn3">4 · Results</button>
+      <button class="step-btn" id="sn4" onclick="goTo(4)">Saved sessions</button>
+    </div>
+
+    <!-- Panel 0: Build group -->
+    <div class="panel active" id="panel0">
+      <div class="section-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2>Build your focus group</h2>
+          <p>Select 3–15 members. Click ✎ on any card to customise their profile and traits.</p>
+        </div>
+        <button class="btn btn-primary" style="padding:8px 16px;font-size:13px;white-space:nowrap" onclick="addNewPerson()" type="button">+ Add person</button>
+      </div>
+      <div class="filter-row" id="filterRow"></div>
+      <div class="count-row">
+        <span><strong id="selCount">0</strong> / 15 selected</span>
+        <span id="countHint" style="font-size:12px;color:var(--ink-soft)">Choose at least 3 to continue</span>
+      </div>
+      <div class="selected-chips" id="selChips"></div>
+      <div class="persona-grid" id="personaGrid"></div>
+      <div class="drawer" id="editDrawer">
+        <div class="drawer-top">
+          <span class="drawer-title">Edit profile</span>
+          <div style="display:flex;gap:8px">
+            <button class="btn" id="deletePersonBtn" style="padding:5px 12px;font-size:12px;display:none;color:var(--red);border-color:var(--red-lt)" onclick="deleteCurrentPerson()">Delete</button>
+            <button class="btn btn-primary" style="padding:5px 14px;font-size:12px" onclick="closeDrawer()">Save</button>
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field-group"><label>Name</label><input id="eName"></div>
+          <div class="field-group"><label>Age</label><input id="eAge" type="number"></div>
+          <div class="field-group"><label>Role</label><input id="eRole"></div>
+          <div class="field-group"><label>Location</label><input id="eLoc"></div>
+          <div class="field-group"><label>Income</label>
+            <select id="eIncome"><option>Low</option><option>Mid</option><option>High</option><option>Ultra-high</option></select>
+          </div>
+          <div class="field-group"><label>Education</label>
+            <select id="eEdu"><option>High school</option><option>Undergraduate</option><option>Postgraduate</option><option>PhD</option></select>
+          </div>
+        </div>
+        <div class="trait-section-label">Workplace</div>
+        <div class="field-grid">
+          <div class="field-group"><label>Company / organisation</label><input id="eWorkplace" placeholder="e.g. Siemens AG, Freelance, Amazon"></div>
+          <div class="field-group"><label>Industry sector</label><input id="eWorkplaceSector" placeholder="e.g. Automotive, Healthcare, Retail"></div>
+        </div>
+        <p style="font-size:11px;color:var(--ink-soft);margin:-6px 0 14px">Workplace matters because an employee at a competitor will respond differently from someone at an OEM customer.</p>
+        <div class="trait-section-label">Customer type</div>
+        <div class="field-grid">
+          <div class="field-group"><label>Relationship to brand/category</label>
+            <select id="eRelationship">
+              <option>Not aware</option>
+              <option>Potential customer</option>
+              <option>Aware, never tried</option>
+              <option>Active customer</option>
+              <option>Loyal advocate</option>
+              <option>Lapsed customer</option>
+              <option>Competitor customer</option>
+            </select>
+          </div>
+        </div>
+        <p style="font-size:11px;color:var(--ink-soft);margin:-6px 0 14px">Use this to control whether the person speaks like a current buyer, future buyer, competitor customer, or someone new to the category.</p>
+        <div class="trait-section-label">Personality traits</div>
+        <div class="trait-row"><label>Tech-savvy</label><input type="range" min="1" max="10" id="tTech" oninput="document.getElementById('vTech').textContent=this.value"><span class="trait-val" id="vTech">5</span></div>
+        <div class="trait-row"><label>Brand-loyal</label><input type="range" min="1" max="10" id="tLoyal" oninput="document.getElementById('vLoyal').textContent=this.value"><span class="trait-val" id="vLoyal">5</span></div>
+        <div class="trait-row"><label>Price-sensitive</label><input type="range" min="1" max="10" id="tPrice" oninput="document.getElementById('vPrice').textContent=this.value"><span class="trait-val" id="vPrice">5</span></div>
+        <div class="trait-row"><label>Skepticism</label><input type="range" min="1" max="10" id="tSkep" oninput="document.getElementById('vSkep').textContent=this.value"><span class="trait-val" id="vSkep">5</span></div>
+
+        <div class="trait-section-label" style="margin-top:16px">Tags</div>
+        <div id="eTagList" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
+        <input id="eTagInput" placeholder="Type a tag and press Enter (e.g. Eco-conscious)"
+               style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:'Inter',sans-serif;background:var(--surface);color:var(--ink)"
+               onkeydown="if(event.key==='Enter'){event.preventDefault();addTag(this.value);this.value='';}">
+        <p style="font-size:11px;color:var(--ink-soft);margin-top:6px">Tags also let this member show up under the filters at the top.</p>
+      </div>
+      <div class="action-row">
+        <button class="btn btn-primary" id="toStep1" onclick="goTo(1)" disabled>Campaign brief →</button>
+      </div>
+    </div>
+
+    <!-- Panel 1: Campaign brief -->
+    <div class="panel" id="panel1">
+      <div class="section-head">
+        <h2>Campaign brief</h2>
+        <p>Describe the campaign your group will review.</p>
+      </div>
+      <div class="brief-box" style="border-color:var(--accent-lt);margin-bottom:20px">
+        <h3>Auto-fill from a briefing deck (optional)</h3>
+        <p style="margin-bottom:10px">Upload PDF or PowerPoint files and the tool will extract a company profile to pre-fill the fields below.</p>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input id="briefFile" type="file" multiple accept=".pdf,.pptx,.ppt,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" style="font-size:13px" onchange="addBriefFiles()">
+          <button class="btn" style="padding:6px 12px;font-size:12px" onclick="addBriefFiles()" type="button">Add selected</button>
+          <button class="btn btn-primary" style="padding:6px 12px;font-size:12px" onclick="uploadBrief()" type="button">Extract profile</button>
+          <span id="briefStatus" style="font-size:12px;color:var(--ink-soft)"></span>
+        </div>
+        <div id="briefFileList" style="display:flex;flex-direction:column;gap:6px;margin-top:10px"></div>
+        <div id="briefProfile" style="display:none;font-size:12px;color:var(--ink-mid);margin-top:10px;white-space:pre-wrap"></div>
+      </div>
+      <div class="form-group"><label>Campaign name</label><input id="campName" placeholder="e.g. Summer Rebrand Launch 2025"></div>
+      <div class="form-grid">
+        <div class="form-group"><label>Target audience</label><textarea id="campAudience" placeholder="Who is this campaign aimed at?"></textarea></div>
+        <div class="form-group"><label>Campaign objective</label><textarea id="campObj" placeholder="What should the campaign achieve?"></textarea></div>
+      </div>
+      <div class="form-group"><label>Visuals, messaging & CTA description</label><textarea id="campCreatives" style="min-height:100px" placeholder="Describe the hero image, headline, body copy, CTA, colour palette, tone of voice..."></textarea></div>
+      <div class="form-group">
+        <label>Campaign images (optional)</label>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input id="campImageUrl" placeholder="https://… paste a link" style="flex:1;min-width:200px">
+          <button class="btn" style="padding:6px 12px;font-size:12px" onclick="addCampaignImage()" type="button">Add from URL</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
+          <input id="campImageFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple style="font-size:13px">
+          <button class="btn" style="padding:6px 12px;font-size:12px" onclick="uploadCampaignImages()" type="button">Upload from computer</button>
+          <span id="imgStatus" style="font-size:12px;color:var(--ink-soft)"></span>
+        </div>
+        <div id="imgPreviews" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"></div>
+        <p style="font-size:11px;color:var(--ink-soft);margin-top:6px">Add as many as you like, by link or upload. Members view them with a vision model instead of relying only on your description.</p>
+      </div>
+      <div class="form-group"><label>Competitors to benchmark against (optional)</label><input id="campCompetitors" placeholder="e.g. Nike, Adidas, Lululemon"></div>
+      <div class="action-row">
+        <button class="btn" onclick="goTo(0)">← Back</button>
+        <button class="btn btn-primary" onclick="goTo(2)">Review & run →</button>
+      </div>
+    </div>
+
+    <!-- Panel 2: Confirm -->
+    <div class="panel" id="panel2">
+      <div class="section-head">
+        <h2>Confirm & run</h2>
+        <p>Review your panel and campaign, then launch.</p>
+      </div>
+      <div class="members-grid" id="membersMini"></div>
+      <div class="brief-box" id="confirmBrief"></div>
+
+      <!-- ── Reproducibility ── -->
+      <div class="brief-box" style="border-color:var(--accent-lt)">
+        <h3>Reproducibility</h3>
+        <p style="margin-bottom:12px">A run uses a fixed seed so a repeat run produces stable results. The exact session is also saved and can be reloaded verbatim later.</p>
+        <div class="form-grid">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Session seed</label>
+            <input id="seedInput" type="number" placeholder="auto">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label>Determinism</label>
+            <input value="temperature 0 · model locked" disabled style="color:var(--ink-soft)">
+          </div>
+        </div>
+        <p style="font-size:12px;color:var(--ink-soft);margin-top:8px">Leave seed blank to auto-generate one. Reusing the same seed keeps each member's response consistent across runs.</p>
+      </div>
+
+      <div class="action-row">
+        <button class="btn" onclick="goTo(1)">← Back</button>
+        <button class="btn btn-primary" id="runBtn" onclick="runSession()">▶ Run focus group</button>
+      </div>
+    </div>
+
+    <!-- Panel 3: Results -->
+    <div class="panel" id="panel3">
+      <div class="section-head">
+        <h2>Focus group results</h2>
+        <p id="resultsSubtitle"></p>
+        <p id="seedBadge" style="font-size:12px;color:var(--ink-soft);margin-top:4px;display:none"></p>
+      </div>
+      <div class="conversation-feed" id="resultsFeed"></div>
+      <div class="moderation-panel" id="moderationPanel" style="display:none">
+        <div class="mod-tabs">
+          <button class="btn on" id="modeBroadcast" onclick="setModeratorMode('broadcast')" type="button">Broadcast to group</button>
+          <button class="btn" id="modeDirect" onclick="setModeratorMode('direct')" type="button">Ask one person</button>
+          <button class="btn" id="modeContinue" onclick="setModeratorMode('continue')" type="button">Continue naturally</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <select id="moderatorTarget" style="display:none;padding:9px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px"></select>
+          <input id="moderatorInput" placeholder="Type instruction, clarification, or question for the group..." style="flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px">
+          <button class="btn btn-primary" id="moderatorSendBtn" onclick="sendModeratorTurn()" type="button">Send</button>
+          <button class="btn" id="continueBtn" onclick="continueNaturally()" type="button">Continue</button>
+          <button class="btn btn-end" id="endSessionBtn" onclick="endConversation()" type="button">End session</button>
+        </div>
+        <div class="mod-file-row">
+          <input id="moderatorFileInput" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.txt,.md,application/pdf,image/png,image/jpeg,image/gif,image/webp,text/plain,text/markdown,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none" onchange="addModeratorFiles()">
+          <button class="btn" onclick="document.getElementById('moderatorFileInput').click()" type="button">Attach file</button>
+          <div class="mod-file-list" id="moderatorFileList"></div>
+        </div>
+        <p style="font-size:12px;color:var(--ink-soft)">Every moderator message and attachment is added to the transcript. Personas answer with the full group history in context.</p>
+      </div>
+      <div class="summary-panel" id="summaryPanel">
+        <h3>Key decision points</h3>
+        <pre id="summaryText"></pre>
+      </div>
+      <div class="post-actions" id="postActions" style="display:none">
+        <button class="btn btn-primary" onclick="saveSession()" id="saveBtn">Save session</button>
+        <button class="btn" onclick="exportJSON()">Export transcript JSON</button>
+        <button class="btn" onclick="exportTranscriptHTML()">Export transcript HTML</button>
+        <button class="btn" onclick="restart()">New session</button>
+      </div>
+    </div>
+
+    <!-- Panel 4: Saved sessions -->
+    <div class="panel" id="panel4">
+      <div class="section-head">
+        <h2>Saved sessions</h2>
+        <p>Reload any past run to see its exact results again. <span id="savedCount" style="color:var(--ink-soft)"></span></p>
+      </div>
+      <div id="savedSessionsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px"></div>
+      <div id="savedEmpty" style="display:none;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:24px;text-align:center;color:var(--ink-soft);font-size:13px">
+        No saved sessions yet. Run a focus group and click “Save session” to keep it here.
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── MSAL config (instance created lazily, only when SSO is enabled) ──────────
+const msalConfig = {
+  auth: {
+    clientId: window.ENV_CLIENT_ID || 'YOUR_CLIENT_ID',
+    authority: `https://login.microsoftonline.com/${window.ENV_TENANT_ID || 'YOUR_TENANT_ID'}`,
+    redirectUri: window.location.origin,
+  },
+  cache: { cacheLocation: 'sessionStorage' },
+};
+const loginRequest = { scopes: ['openid', 'profile', 'User.Read'] };
+
+let msalInstance = null;        // created only if auth is enabled
+let accessToken = null;
+// When the page is served by the backend (production or ngrok dev mode), the
+// API is same-origin, so default to ''. Only fall back to localhost:3001 when
+// opened as a bare file or from a separate static dev server.
+const API_BASE = window.API_BASE_URL !== undefined
+  ? window.API_BASE_URL
+  : (location.protocol === 'file:' ? 'http://localhost:3001' : '');
+let authDisabled = false;  // set from /api/config at boot
+
+function ensureMsal() {
+  if (!msalInstance) {
+    msalInstance = new msal.PublicClientApplication(msalConfig);
+  }
+  return msalInstance;
+}
+
+async function signIn() {
+  try {
+    const result = await ensureMsal().loginPopup(loginRequest);
+    accessToken = result.accessToken;
+    showApp(result.account);
+  } catch (e) { console.error(e); toast('Sign-in failed: ' + e.message); }
+}
+
+function signOut() {
+  if (msalInstance) msalInstance.logoutPopup();
+  document.getElementById('authScreen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+}
+
+async function getToken() {
+  if (authDisabled) return 'dev';  // dev mode — backend ignores the value
+  const inst = ensureMsal();
+  const accounts = inst.getAllAccounts();
+  if (!accounts.length) return null;
+  try {
+    const r = await inst.acquireTokenSilent({ ...loginRequest, account: accounts[0] });
+    return r.accessToken;
+  } catch { return null; }
+}
+
+function showApp(account) {
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  const name = account.name || account.username;
+  document.getElementById('userName').textContent = name;
+  document.getElementById('userInitials').textContent = name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  if (authDisabled) {
+    const so = document.querySelector('.signout');
+    if (so) so.style.display = 'none';
+  }
+  loadPersonas();
+  loadSavedSessions();
+}
+
+// ── Boot: check auth mode FIRST, then init MSAL only if SSO is on ───────────
+(async () => {
+  // Ask the backend whether SSO is required (dev/ngrok testing may disable it).
+  try {
+    const cfg = await fetch(`${API_BASE}/api/config`).then(r => r.json());
+    authDisabled = !!cfg.auth_disabled;
+  } catch (e) { console.error('config check failed', e); authDisabled = false; }
+
+  if (authDisabled) {
+    // Dev mode: skip the login screen and never touch MSAL.
+    showApp({ name: 'Dev User', username: 'dev@localhost' });
+    return;
+  }
+
+  // SSO enabled — initialise MSAL now.
+  try {
+    const inst = ensureMsal();
+    await inst.initialize();
+    const result = await inst.handleRedirectPromise();
+    if (result) { accessToken = result.accessToken; showApp(result.account); return; }
+    const accounts = inst.getAllAccounts();
+    if (accounts.length) { showApp(accounts[0]); }
+  } catch (e) { console.error('MSAL init failed', e); }
+})();
+
+// ── Persona state ────────────────────────────────────────────────────────────
+let personas = [];
+let selected = new Set();
+let currentEditId = null;
+let editTags = [];   // working copy of a persona's tags while the drawer is open
+let activeFilters = new Set();
+let results = [];
+
+// ── Reproducibility state ──────────────────────────────────────────────────
+let currentSeed = null;       // the seed used for the active run
+let currentSessionId = null;  // id of the active session
+let replayMode = false;       // true when results came from a saved session
+let lastCampaign = null;      // campaign inputs captured at run start
+let campaignImageDataUrls = [];  // base64 data URLs of all loaded campaign images
+let briefFiles = [];             // selected PDF/PPT files; persists across picker changes
+let groupLog = [];
+let sessionMembers = [];
+let moderatorMode = 'broadcast';
+let conversationEnded = false;
+let sessionSummary = '';
+let moderatorAttachedFiles = [];
+
+const DEFAULT_WORKPLACES = {
+  0: ['Publicis Groupe', 'Marketing & Advertising'],
+  1: ['Community household buyer panel', 'Consumer Goods'],
+  2: ['Webb Family Office', 'Financial Services'],
+  3: ['Studio Reyes', 'Design & Creative'],
+  4: ['Stripe', 'Financial Technology'],
+  5: ['Houston Methodist Hospital', 'Healthcare'],
+  6: ['Bergmann Tools GmbH', 'Manufacturing Services'],
+  7: ['University of Tokyo', 'Higher Education'],
+  8: ['Amazon', 'Technology & Retail'],
+  9: ['Independent Media Desk', 'Journalism'],
+  10: ['UrbanFit Berlin', 'Health & Wellness'],
+  11: ['Park Accounting LLP', 'Financial Services'],
+  12: ['Morel Style Studio', 'Fashion & Lifestyle'],
+  13: ["O'Brien Electrical", 'Skilled Trades'],
+  14: ['ByteDance', 'Technology'],
+  15: ['Lagos Community School', 'Education'],
+  16: ['MVRDV', 'Architecture'],
+  17: ['Carter Logistics', 'Transport & Logistics'],
+  18: ['Pharmacie Morel', 'Healthcare'],
+  19: ['Patel Ventures', 'Startups & Venture Building'],
+};
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+}
+
+function briefFileKey(file) {
+  return [file.name, file.size, file.lastModified].join(':');
+}
+
+function moderatorFileKey(file) {
+  return [file.name, file.size, file.lastModified].join(':');
+}
+
+function moderatorFileIcon(file) {
+  const type = (file.type || '').toLowerCase();
+  const name = (file.name || '').toLowerCase();
+  if (type.startsWith('image/') || /\.(png|jpe?g|gif|webp)$/.test(name)) return 'Image';
+  if (type.includes('pdf') || name.endsWith('.pdf')) return 'PDF';
+  if (name.endsWith('.doc') || name.endsWith('.docx')) return 'DOC';
+  if (type.startsWith('text/') || /\.(txt|md)$/.test(name)) return 'TXT';
+  return 'FILE';
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(new Error('read failed'));
+    r.readAsDataURL(file);
+  });
+}
+
+function readFileAsText(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result || '').slice(0, 6000));
+    r.onerror = () => rej(new Error('read failed'));
+    r.readAsText(file);
+  });
+}
+
+async function addModeratorFiles() {
+  const input = document.getElementById('moderatorFileInput');
+  const picked = input.files ? Array.from(input.files) : [];
+  if (!picked.length) return;
+
+  const existing = new Set(moderatorAttachedFiles.map(f => f.key));
+  for (const file of picked) {
+    if (file.size > 15 * 1024 * 1024) {
+      toast(`Skipped ${file.name}: max 15 MB`);
+      continue;
+    }
+    const key = moderatorFileKey(file);
+    if (existing.has(key)) continue;
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      const isText = (file.type || '').startsWith('text/') || /\.(txt|md)$/i.test(file.name);
+      moderatorAttachedFiles.push({
+        key,
+        name: file.name,
+        type: file.type || 'application/octet-stream',
+        size: file.size,
+        kind: moderatorFileIcon(file),
+        data_url: dataUrl,
+        text_preview: isText ? await readFileAsText(file) : '',
+      });
+      existing.add(key);
+    } catch {
+      toast(`Could not read ${file.name}`);
+    }
+  }
+  input.value = '';
+  renderModeratorFileList();
+}
+
+function removeModeratorFile(i) {
+  moderatorAttachedFiles.splice(i, 1);
+  renderModeratorFileList();
+}
+
+function renderModeratorFileList() {
+  const list = document.getElementById('moderatorFileList');
+  if (!list) return;
+  list.innerHTML = moderatorAttachedFiles.map((file, i) => `
+    <div class="mod-file-chip" title="${escapeHtml(file.name)}">
+      <strong>${escapeHtml(file.kind)}</strong>
+      <span>${escapeHtml(file.name)}</span>
+      <button onclick="removeModeratorFile(${i})" type="button" title="Remove">×</button>
+    </div>
+  `).join('');
+}
+
+function renderTurnFiles(files = []) {
+  if (!files.length) return '';
+  return `<div class="turn-files">${files.map(file => `
+    <span class="file-pill" title="${escapeHtml(file.name)}">
+      <strong>${escapeHtml(file.kind || 'FILE')}</strong>
+      ${escapeHtml(file.name)}
+    </span>
+  `).join('')}</div>`;
+}
+
+function addBriefFiles() {
+  const input = document.getElementById('briefFile');
+  const status = document.getElementById('briefStatus');
+  const picked = input.files ? Array.from(input.files) : [];
+  if (!picked.length) {
+    status.textContent = briefFiles.length ? `${briefFiles.length} document(s) ready.` : 'Choose PDF/PowerPoint file(s) first.';
+    return;
+  }
+  const existing = new Set(briefFiles.map(briefFileKey));
+  let added = 0;
+  for (const file of picked) {
+    if (!existing.has(briefFileKey(file))) {
+      briefFiles.push(file);
+      existing.add(briefFileKey(file));
+      added++;
+    }
+  }
+  input.value = '';
+  renderBriefFiles();
+  status.textContent = added
+    ? `${briefFiles.length} document(s) ready.`
+    : 'Those file(s) are already in the list.';
+}
+
+function removeBriefFile(i) {
+  briefFiles.splice(i, 1);
+  renderBriefFiles();
+  document.getElementById('briefStatus').textContent = briefFiles.length
+    ? `${briefFiles.length} document(s) ready.`
+    : 'No briefing documents selected.';
+}
+
+function renderBriefFiles() {
+  const list = document.getElementById('briefFileList');
+  if (!briefFiles.length) {
+    list.innerHTML = '';
+    return;
+  }
+  list.innerHTML = briefFiles.map((file, i) => `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--layer);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:12px">
+      <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(file.name)} · ${(file.size / 1024 / 1024).toFixed(1)} MB</span>
+      <button onclick="removeBriefFile(${i})" title="Remove" style="width:22px;height:22px;border-radius:50%;border:none;background:var(--ink);color:#fff;cursor:pointer;font-size:14px;line-height:1;flex-shrink:0">×</button>
+    </div>
+  `).join('');
+}
+
+// Upload one or more PDF/PPTX decks → extract a merged profile → prefill fields.
+async function uploadBrief() {
+  addBriefFiles();
+  const status = document.getElementById('briefStatus');
+  const out = document.getElementById('briefProfile');
+  const files = briefFiles;
+  if (!files.length) { status.textContent = 'Choose one or more PDF/PowerPoint files first.'; return; }
+  for (const f of files) {
+    if (f.size > 25 * 1024 * 1024) { status.textContent = `'${f.name}' is too large (max 25 MB).`; return; }
+  }
+  status.textContent = `Reading ${files.length} document(s)…`;
+  const token = await getToken();
+  if (!token) { status.textContent = 'Session expired — sign in again.'; return; }
+  try {
+    const payloadFiles = await Promise.all(files.map(file => new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res({
+        filename: file.name,
+        media_type: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.presentationml.presentation'),
+        base64: r.result.split(',')[1],
+      });
+      r.onerror = () => rej(new Error('read failed'));
+      r.readAsDataURL(file);
+    })));
+    const res = await fetch(`${API_BASE}/api/extract-brief`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({ files: payloadFiles }),
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(()=>({detail:'failed'}));
+      throw new Error(e.detail || 'failed');
+    }
+    const p = await res.json();
+    // Prefill the campaign fields from the extracted profile.
+    if (p.name && !document.getElementById('campName').value)
+      document.getElementById('campName').value = p.name + ' campaign';
+    const audienceBits = [p.industry && ('Industry: ' + p.industry), p.positioning && ('Positioning: ' + p.positioning)].filter(Boolean).join('. ');
+    if (audienceBits && !document.getElementById('campAudience').value)
+      document.getElementById('campAudience').value = audienceBits;
+    const creativeBits = [p.products && ('Products: ' + p.products), p.values && ('Values: ' + p.values)].filter(Boolean).join('. ');
+    if (creativeBits && !document.getElementById('campCreatives').value)
+      document.getElementById('campCreatives').value = creativeBits;
+    if (p.competitors && !document.getElementById('campCompetitors').value)
+      document.getElementById('campCompetitors').value = p.competitors;
+    out.style.display = 'block';
+    out.textContent =
+      `Extracted profile:\n• Name: ${p.name||'—'}\n• Industry: ${p.industry||'—'}\n` +
+      `• Products: ${p.products||'—'}\n• Positioning: ${p.positioning||'—'}\n` +
+      `• Values: ${p.values||'—'}\n• Weaknesses: ${p.weaknesses||'—'}\n• Competitors: ${p.competitors||'—'}`;
+    status.textContent = `Done — ${files.length} document(s) merged, fields pre-filled. Review and edit as needed.`;
+  } catch (e) {
+    out.style.display = 'none';
+    status.textContent = 'Could not extract: ' + e.message;
+  }
+}
+
+async function addCampaignImage() {
+  const input = document.getElementById('campImageUrl');
+  const url = input.value.trim();
+  const status = document.getElementById('imgStatus');
+  if (!url) { status.textContent = 'Enter an image URL first.'; return; }
+  status.textContent = 'Loading…';
+  const token = await getToken();
+  if (!token) { status.textContent = 'Session expired — sign in again.'; return; }
+  try {
+    const res = await fetch(`${API_BASE}/api/fetch-image`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({ url }),
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(()=>({detail:'failed'}));
+      throw new Error(e.detail || 'failed');
+    }
+    const data = await res.json();
+    campaignImageDataUrls.push(data.data_url);
+    input.value = '';
+    renderImagePreviews();
+    status.textContent = campaignImageDataUrls.length + ' image(s) added.';
+  } catch (e) {
+    status.textContent = 'Could not load: ' + e.message;
+  }
+}
+// Upload one or more image files from the computer (become data URLs directly).
+async function uploadCampaignImages() {
+  const input = document.getElementById('campImageFile');
+  const status = document.getElementById('imgStatus');
+  const files = input.files ? Array.from(input.files) : [];
+  if (!files.length) { status.textContent = 'Choose image file(s) first.'; return; }
+  let added = 0;
+  for (const f of files) {
+    if (f.size > 5 * 1024 * 1024) { status.textContent = `'${f.name}' is over 5 MB — skipped.`; continue; }
+    try {
+      const dataUrl = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = () => rej(new Error('read failed'));
+        r.readAsDataURL(f);
+      });
+      campaignImageDataUrls.push(dataUrl);
+      added++;
+    } catch { /* skip unreadable file */ }
+  }
+  input.value = '';
+  renderImagePreviews();
+  status.textContent = campaignImageDataUrls.length + ' image(s) added.';
+}
+
+function removeCampaignImage(i) {
+  campaignImageDataUrls.splice(i, 1);
+  renderImagePreviews();
+  document.getElementById('imgStatus').textContent = campaignImageDataUrls.length + ' image(s) added.';
+}
+function renderImagePreviews() {
+  const wrap = document.getElementById('imgPreviews');
+  wrap.innerHTML = campaignImageDataUrls.map((u, i) => `
+    <div style="position:relative">
+      <img src="${u}" style="width:90px;height:90px;object-fit:cover;border-radius:8px;border:1px solid var(--border)">
+      <button onclick="removeCampaignImage(${i})" title="Remove" style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:none;background:var(--ink);color:#fff;cursor:pointer;font-size:13px;line-height:1">×</button>
+    </div>`).join('');
+}
+
+function newSessionId() {
+  return 'fg-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+}
+function newSeed() {
+  return Math.floor(Math.random() * 1e9);
+}
+// Fingerprint of a persona's editable fields. Folded into the seed so editing
+// a persona changes the result instead of silently drifting under one seed.
+function personaFingerprint(p) {
+  return [p.name, p.age, p.role, p.loc, p.income, p.edu,
+          p.workplace, p.workplaceSector, p.relationship, p.tech, p.loyal, p.price, p.skep,
+          (p.tags||[]).join('|')].join('~');
+}
+
+const AVATAR_COLORS = [
+  ['#ede9fe','#4c1d95'],['#dcfce7','#14532d'],['#fef3c7','#78350f'],
+  ['#fee2e2','#7f1d1d'],['#dbeafe','#1e3a5f'],['#f0fdf4','#166534'],
+  ['#fce7f3','#831843'],['#f1f5f9','#334155'],['#fff7ed','#7c2d12']
+];
+const ac = i => {
+  const n = typeof i === 'number' ? i : String(i).split('').reduce((a,ch)=>a+ch.charCodeAt(0),0);
+  return AVATAR_COLORS[n % AVATAR_COLORS.length];
+};
+const ini = n => n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+
+function suggestRelationship(p) {
+  const text = `${p.workplace || ''} ${p.workplaceSector || ''} ${p.role || ''}`.toLowerCase();
+  if (/(bosch|continental|skf|nsk|ntn|hydro flask|owala|larq|competitor|rival)/.test(text)) return 'Competitor customer';
+  if (/(oem|automotive|mobility|manufacturer|manufacturing|industrial|engineering|electric vehicle|ev)/.test(text)) return 'Active customer';
+  if (/(marketing|agency|media|consulting|technology|startup)/.test(text)) return 'Aware, never tried';
+  if (/(student|university|education|household|community)/.test(text)) return 'Not aware';
+  return 'Aware, never tried';
+}
+
+async function loadPersonas() {
+  const r = await fetch('./personas.json');
+  let base = await r.json();
+  base = base.map(p => {
+    const seeded = DEFAULT_WORKPLACES[p.id] || ['', ''];
+    return {
+      workplace: seeded[0],
+      workplaceSector: seeded[1],
+      relationship: suggestRelationship({ ...p, workplace: seeded[0], workplaceSector: seeded[1] }),
+      ...p,
+    };
+  });
+  // Apply persisted overrides (edits/additions) and deletions from the backend.
+  try {
+    const token = await getToken();
+    if (token) {
+      const res = await fetch(`${API_BASE}/api/personas`, { headers: { 'Authorization': `Bearer ${token}` } });
+      if (res.ok) {
+        const { personas: overrides = [], deleted = [] } = await res.json();
+        const delSet = new Set((deleted || []).map(String));
+        const ovById = new Map((overrides || []).map(o => [String(o.id), o]));
+        // Replace built-ins with their saved version where one exists.
+        base = base.map(p => ovById.has(String(p.id)) ? ovById.get(String(p.id)) : p);
+        // Add any overrides that aren't built-ins (brand-new people).
+        const baseIds = new Set(base.map(p => String(p.id)));
+        overrides.forEach(o => { if (!baseIds.has(String(o.id))) base.push(o); });
+        // Hide deleted ones.
+        base = base.filter(p => !delSet.has(String(p.id)));
+      }
+    }
+  } catch (e) {
+    console.error('Could not load saved personas', e);
+    toast('Could not load saved people from the server.');
+  }
+  personas = base;
+  renderFilters();
+  renderGrid();
+}
+
+// Create a brand-new persona and open the editor on it.
+function addNewPerson() {
+  const newId = 'custom-' + Date.now().toString(36);
+  const p = {
+    id: newId, name: 'New person', role: '', age: 30, loc: '',
+    income: 'Mid', edu: 'Undergraduate', tags: [],
+    tech: 5, loyal: 5, price: 5, skep: 5, workplace: '', workplaceSector: '',
+    relationship: 'Potential customer',
+    _isNew: true,
+  };
+  personas.push(p);
+  renderGrid();
+  openDrawer(newId);
+}
+
+function renderFilters() {
+  const tags = [...new Set(personas.flatMap(p=>p.tags))];
+  // Drop any active filters whose tag no longer exists after edits.
+  [...activeFilters].forEach(t => { if (!tags.includes(t)) activeFilters.delete(t); });
+  const row = document.getElementById('filterRow');
+  const allOn = activeFilters.size === 0 ? ' on' : '';
+  row.innerHTML = `<span class="filter-tag${allOn}" onclick="clearFilters(this)">All</span>` +
+    tags.map(t=>`<span class="filter-tag${activeFilters.has(t)?' on':''}" onclick="toggleFilter(this,'${t}')">${t}</span>`).join('');
+}
+
+function clearFilters(el) {
+  activeFilters.clear();
+  document.querySelectorAll('.filter-tag').forEach(e=>e.classList.remove('on'));
+  el.classList.add('on');
+  renderGrid();
+}
+
+function toggleFilter(el, tag) {
+  document.querySelector('.filter-tag.on[onclick*="clearFilters"]')?.classList.remove('on');
+  activeFilters.has(tag) ? activeFilters.delete(tag) : activeFilters.add(tag);
+  el.classList.toggle('on', activeFilters.has(tag));
+  if (!activeFilters.size) document.querySelector('.filter-tag').classList.add('on');
+  renderGrid();
+}
+
+function renderGrid() {
+  const list = activeFilters.size ? personas.filter(p=>p.tags.some(t=>activeFilters.has(t))) : personas;
+  const grid = document.getElementById('personaGrid');
+  grid.innerHTML = list.map(p => {
+    const [bg,c] = ac(p.id);
+    const sel = selected.has(p.id);
+    const idArg = typeof p.id === 'number' ? p.id : `'${String(p.id).replace(/'/g, "\\'")}'`;
+    return `<div class="p-card${sel?' sel':''}" id="pc${p.id}" onclick="toggleSel(${idArg})">
+      <div class="check"><svg viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3"/></svg></div>
+      <div class="avatar-lg" style="background:${bg};color:${c}">${ini(p.name)}</div>
+      <div class="p-name">${p.name}</div>
+      <div class="p-role">${p.role} · ${p.age} · ${p.loc}</div>
+      ${p.workplace ? `<div class="p-workplace">🏢 ${escapeHtml(p.workplace)}${p.workplaceSector ? ' · ' + escapeHtml(p.workplaceSector) : ''}</div>` : ''}
+      ${p.relationship ? `<div class="p-workplace"><span class="relation-pill">${escapeHtml(p.relationship)}</span></div>` : ''}
+      <div class="p-tags">${p.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+      <button class="edit-btn" onclick="event.stopPropagation();openDrawer(${idArg})" title="Edit">
+        <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      </button>
+    </div>`;
+  }).join('');
+}
+
+function toggleSel(id) {
+  if (selected.has(id)) selected.delete(id);
+  else if (selected.size < 15) selected.add(id);
+  renderGrid(); renderChips(); updateCount();
+}
+
+function renderChips() {
+  document.getElementById('selChips').innerHTML = [...selected].map(id => {
+    const p = personas.find(x=>x.id===id);
+    const idArg = typeof id === 'number' ? id : `'${String(id).replace(/'/g, "\\'")}'`;
+    return `<span class="chip">${p.name}<button onclick="toggleSel(${idArg})">×</button></span>`;
+  }).join('');
+}
+
+function updateCount() {
+  const n = selected.size;
+  document.getElementById('selCount').textContent = n;
+  document.getElementById('toStep1').disabled = n < 3;
+  document.getElementById('countHint').textContent = n<3 ? 'Choose at least 3' : `${15-n} spots left`;
+}
+
+function openDrawer(id) {
+  currentEditId = id;
+  const p = personas.find(x=>x.id===id);
+  document.getElementById('eName').value = p.name;
+  document.getElementById('eAge').value = p.age;
+  document.getElementById('eRole').value = p.role;
+  document.getElementById('eLoc').value = p.loc;
+  document.getElementById('eIncome').value = p.income;
+  document.getElementById('eEdu').value = p.edu;
+  document.getElementById('eWorkplace').value = p.workplace || '';
+  document.getElementById('eWorkplaceSector').value = p.workplaceSector || '';
+  document.getElementById('eRelationship').value = p.relationship || suggestRelationship(p) || 'Potential customer';
+  ['Tech','Loyal','Price','Skep'].forEach(t => {
+    const k = t.toLowerCase();
+    document.getElementById('t'+t).value = p[k];
+    document.getElementById('v'+t).textContent = p[k];
+  });
+  editTags = [...(p.tags || [])];   // work on a copy until "Done"
+  renderEditTags();
+  // Delete is available for any persona.
+  const delBtn = document.getElementById('deletePersonBtn');
+  if (delBtn) delBtn.style.display = 'inline-block';
+  const d = document.getElementById('editDrawer');
+  d.classList.add('open');
+  d.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+// ── Tag editing (works on the editTags copy) ────────────────────────────────
+function renderEditTags() {
+  document.getElementById('eTagList').innerHTML = editTags.map((t, i) =>
+    `<span class="chip">${t}<button onclick="removeTag(${i})">×</button></span>`
+  ).join('') || '<span style="font-size:12px;color:var(--ink-soft)">No tags yet</span>';
+}
+function addTag(value) {
+  const t = (value || '').trim();
+  if (t && !editTags.includes(t)) { editTags.push(t); renderEditTags(); }
+}
+function removeTag(i) {
+  editTags.splice(i, 1);
+  renderEditTags();
+}
+
+// Delete the persona currently open in the editor (any persona).
+async function deleteCurrentPerson() {
+  const id = currentEditId;
+  const p = personas.find(x => x.id === id);
+  if (!p) return;
+  if (!confirm(`Delete "${p.name}"? This removes them from the list.`)) return;
+  // Remove from the in-memory list and any selection.
+  personas = personas.filter(x => x.id !== id);
+  selected.delete(id);
+  // Persist the deletion on the backend so it stays gone after refresh (any persona).
+  const token = await getToken();
+  if (token) {
+    try {
+      await fetch(`${API_BASE}/api/personas/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+    } catch { /* non-fatal */ }
+  }
+  document.getElementById('editDrawer').classList.remove('open');
+  renderFilters(); renderGrid(); renderChips(); updateCount();
+  toast(`"${p.name}" deleted.`);
+}
+
+function closeDrawer() {
+  const p = personas.find(x=>x.id===currentEditId);
+  p.name = document.getElementById('eName').value;
+  const age = parseInt(document.getElementById('eAge').value, 10);
+  p.age = Number.isFinite(age) ? age : 30;
+  p.role = document.getElementById('eRole').value;
+  p.loc = document.getElementById('eLoc').value;
+  p.income = document.getElementById('eIncome').value;
+  p.edu = document.getElementById('eEdu').value;
+  p.workplace = document.getElementById('eWorkplace').value.trim();
+  p.workplaceSector = document.getElementById('eWorkplaceSector').value.trim();
+  p.relationship = document.getElementById('eRelationship').value || suggestRelationship(p);
+  ['Tech','Loyal','Price','Skep'].forEach(t => { p[t.toLowerCase()] = +document.getElementById('t'+t).value; });
+  p.tags = [...editTags];                    // commit edited tags
+  document.getElementById('editDrawer').classList.remove('open');
+  // Auto-select a brand-new person so they're included right away.
+  if (p._isNew && selected.size < 15) {
+    selected.add(p.id);
+    delete p._isNew;
+  }
+  // Persist EVERY persona (built-in edits and new people) so changes survive refresh.
+  persistCustomPersona(p);
+  renderFilters();                            // new tags appear as filters
+  renderGrid(); renderChips(); updateCount();
+}
+
+async function persistCustomPersona(p) {
+  const token = await getToken();
+  if (!token) {
+    toast('Could not save the person — sign in again.');
+    return;
+  }
+  const { _isNew, ...clean } = p;  // strip the transient flag
+  try {
+    const res = await fetch(`${API_BASE}/api/personas`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify(clean),
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(()=>({detail:'save failed'}));
+      throw new Error(e.detail || 'save failed');
+    }
+    toast('Person saved — they\'ll be here next time too.');
+  } catch (e) {
+    console.error('Could not save person', e);
+    toast('Could not save the person: ' + e.message);
+  }
+}
+
+// ── Navigation ───────────────────────────────────────────────────────────────
+function goTo(n) {
+  document.querySelectorAll('.panel').forEach((p,i)=>p.classList.toggle('active',i===n));
+  document.querySelectorAll('.step-btn').forEach((b,i)=>{
+    b.classList.remove('active','done');
+    if(i===n) b.classList.add('active');
+    // Only the 4-step flow (0–3) shows the "done" progress styling.
+    else if(i<n && n<=3 && i<=3) b.classList.add('done');
+  });
+  if(n===2) buildConfirm();
+  if(n===4) loadSavedSessions();   // refresh the saved list when the tab opens
+  window.scrollTo(0,0);
+}
+
+function buildConfirm() {
+  const mini = document.getElementById('membersMini');
+  mini.innerHTML = [...selected].map(id=>{
+    const p = personas.find(x=>x.id===id);
+    const [bg,c] = ac(p.id);
+    return `<div class="member-mini"><div class="avatar-lg" style="background:${bg};color:${c};width:30px;height:30px;font-size:11px;margin:0;flex-shrink:0">${ini(p.name)}</div><div><div class="p-name" style="font-size:13px">${p.name}</div><div class="p-role" style="font-size:11px">${p.role}</div>${p.workplace ? `<div class="p-workplace" style="margin:0">🏢 ${escapeHtml(p.workplace)}</div>` : ''}</div></div>`;
+  }).join('');
+  const name = document.getElementById('campName').value || 'Untitled campaign';
+  const obj = document.getElementById('campObj').value || '—';
+  document.getElementById('confirmBrief').innerHTML = `<h3>${name}</h3><p>${obj}</p>`;
+}
+
+// ── Group conversation session ──────────────────────────────────────────────
+function visualEvidenceInstruction() {
+  const hasImages = campaignImageDataUrls.length > 0;
+  const hasCreativeDescription = !!(lastCampaign?.creatives || '').trim();
+  return hasImages
+    ? `${campaignImageDataUrls.length} campaign image(s) are attached. Base visual feedback only on what you actually see in the uploaded image(s).`
+    : hasCreativeDescription
+      ? 'No campaign image was uploaded. Do not pretend you saw visuals. If you discuss visuals, clearly say it is based only on the written creative description.'
+      : 'No campaign image was uploaded and no visual description was provided. Do not pretend you saw visuals. Say that the visuals cannot be judged properly and give a neutral visual score.';
+}
+
+function moderatorAttachmentContext() {
+  const turnsWithFiles = groupLog.filter(t => t.type === 'moderator' && t.files?.length);
+  if (!turnsWithFiles.length) return 'No moderator files have been attached yet.';
+  return turnsWithFiles.map(t => {
+    const names = t.files.map(f => `${f.kind || 'FILE'}: ${f.name}`).join(', ');
+    const previews = t.files
+      .filter(f => f.text_preview)
+      .map(f => `Text preview from ${f.name}:\n${f.text_preview}`)
+      .join('\n\n');
+    return `[Moderator attachment${t.target ? ' to ' + t.target : ' to all'}] ${names}${previews ? '\n' + previews : ''}`;
+  }).join('\n\n');
+}
+
+function conversationImageDataUrls() {
+  const moderatorImages = groupLog
+    .flatMap(t => t.files || [])
+    .filter(f => (f.type || '').startsWith('image/') && f.data_url)
+    .map(f => f.data_url);
+  return [...campaignImageDataUrls, ...moderatorImages];
+}
+
+function conversationAttachments() {
+  return groupLog
+    .flatMap(t => t.files || [])
+    .map(f => ({
+      filename: f.name,
+      media_type: f.type,
+      data_url: f.data_url,
+      text: f.text_preview || '',
+    }));
+}
+
+function personaContext(p) {
+  return `You are ${p.name}, a ${p.age}-year-old ${p.role} based in ${p.loc}.
+You work at ${p.workplace || 'an unspecified workplace'}${p.workplaceSector ? ` (${p.workplaceSector})` : ''}.
+
+PERSONA CONTEXT
+Income: ${p.income}
+Education: ${p.edu}
+Traits (1-10):
+- Tech-savvy: ${p.tech}
+- Brand-loyal: ${p.loyal}
+- Price-sensitive: ${p.price}
+- Skepticism: ${p.skep}
+Tags: ${(p.tags || []).join(', ') || 'none'}
+Brand relationship: ${p.relationship || p.brandRelationship || p.relationshipType || suggestRelationship(p)}`;
+}
+
+function campaignContext() {
+  return `
+CAMPAIGN CONTEXT
+Campaign name: ${lastCampaign?.name || 'Untitled'}
+Target audience: ${lastCampaign?.audience || 'not specified'}
+Campaign objective: ${lastCampaign?.objective || 'not specified'}
+Creative/messaging description: ${lastCampaign?.creatives || 'not provided'}
+Competitors: ${lastCampaign?.competitors || 'none'}
+
+VISUAL EVIDENCE RULE
+${visualEvidenceInstruction()}
+
+MODERATOR FILE CONTEXT
+${moderatorAttachmentContext()}`;
+}
+
+function transcriptText() {
+  if (!groupLog.length) return 'No one has spoken yet.';
+  return groupLog.map(t => {
+    if (t.type === 'system') return `[System] ${t.text}`;
+    if (t.type === 'moderator') {
+      const fileText = t.files?.length ? ` Attachments: ${t.files.map(f => `${f.kind || 'FILE'} ${f.name}`).join(', ')}.` : '';
+      return `[Moderator${t.target ? ' to ' + t.target : ' to all'}] ${t.text || '(attached files)'}${fileText}`;
+    }
+    return `[${t.name}] ${t.text}`;
+  }).join('\n');
+}
+
+async function callModelText(prompt, maxTokens = 500) {
+  const token = await getToken();
+  if (!token) throw new Error('Session expired — please sign in again');
+  const res = await fetch(`${API_BASE}/api/feedback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    body: JSON.stringify({
+      messages: [{ role: 'user', content: prompt }],
+      max_tokens: maxTokens,
+      session_id: currentSessionId,
+      session_seed: currentSeed,
+      temperature: 0,
+      json_mode: false,
+      image_data_urls: conversationImageDataUrls().length ? conversationImageDataUrls() : undefined,
+      attachments: conversationAttachments().length ? conversationAttachments() : undefined,
+    }),
+  });
+  if (!res.ok) throw new Error(await res.text());
+  const data = await res.json();
+  return (data.content?.[0]?.text || '').trim();
+}
+
+function buildGroupTurnPrompt(p, triggerContext) {
+  return `${personaContext(p)}
+${campaignContext()}
+
+GROUP TRANSCRIPT SO FAR
+${transcriptText()}
+
+TASK
+You are in the same room as the other focus group members. Respond naturally as ${p.name}, not as an analyst.
+React to what others said: agree, disagree, ask a question, or build on one specific point.
+Trigger/context: ${triggerContext}
+Keep it conversational and specific, 60-120 words.
+Your response must consider the campaign objective, target audience, persona traits, workplace, brand relationship, competitor comparison, and whether visual evidence was actually uploaded.
+Do not invent visual details that were not uploaded or described.
+Return only the spoken response.`;
+}
+
+function addTurn(turn) {
+  groupLog.push({ ts: new Date().toISOString(), ...turn });
+  renderGroupLog();
+}
+
+function renderGroupLog() {
+  const feed = document.getElementById('resultsFeed');
+  feed.innerHTML = groupLog.map(t => {
+    if (t.type === 'system') {
+      return `<div class="turn system"><div class="turn-bubble">${escapeHtml(t.text)}</div></div>`;
+    }
+    if (t.type === 'moderator') {
+      return `<div class="turn mod"><div class="turn-bubble"><div class="turn-meta"><strong>Moderator</strong>${t.target ? ` → ${escapeHtml(t.target)}` : ' → All'}</div><div class="turn-text">${escapeHtml(t.text || '')}</div>${renderTurnFiles(t.files || [])}</div></div>`;
+    }
+    const p = sessionMembers.find(m => String(m.id) === String(t.persona_id)) || {};
+    const [bg,c] = ac(p.id ?? t.persona_id ?? t.name);
+    return `<div class="turn"><div class="avatar-lg" style="background:${bg};color:${c};width:34px;height:34px;margin:0;flex-shrink:0">${ini(t.name || '?')}</div><div class="turn-bubble"><div class="turn-meta"><strong>${escapeHtml(t.name || 'Persona')}</strong><span>${escapeHtml(t.role || '')}</span>${t.workplace ? `<span>🏢 ${escapeHtml(t.workplace)}</span>` : ''}${t.relationship ? `<span class="relation-pill">${escapeHtml(t.relationship)}</span>` : ''}</div><div class="turn-text">${escapeHtml(t.text || '')}</div></div></div>`;
+  }).join('');
+  feed.scrollTop = feed.scrollHeight;
+}
+
+async function personaSpeak(p, triggerContext) {
+  const prompt = buildGroupTurnPrompt(p, triggerContext);
+  addTurn({ type: 'system', text: `${p.name} is thinking...` });
+  try {
+    const text = await callModelText(prompt, 420);
+    groupLog = groupLog.filter(t => !(t.type === 'system' && t.text === `${p.name} is thinking...`));
+    addTurn({
+      type: 'persona',
+      persona_id: p.id,
+      name: p.name,
+      role: p.role,
+      workplace: p.workplace || '',
+      relationship: p.relationship || suggestRelationship(p),
+      text,
+    });
+  } catch (e) {
+    groupLog = groupLog.filter(t => !(t.type === 'system' && t.text === `${p.name} is thinking...`));
+    addTurn({ type: 'system', text: `${p.name} could not respond: ${e.message}` });
+  }
+}
+
+async function runSession() {
+  goTo(3);
+  results = [];
+  groupLog = [];
+  sessionSummary = '';
+  conversationEnded = false;
+  replayMode = false;
+  moderatorAttachedFiles = [];
+  renderModeratorFileList();
+  sessionMembers = [...selected].map(id=>personas.find(x=>x.id===id)).filter(Boolean);
+  const campaign = document.getElementById('campName').value || 'Untitled';
+  const audience = document.getElementById('campAudience').value;
+  const objective = document.getElementById('campObj').value;
+  const creatives = document.getElementById('campCreatives').value;
+  const competitors = document.getElementById('campCompetitors').value;
+
+  const seedField = document.getElementById('seedInput').value;
+  currentSeed = seedField ? parseInt(seedField, 10) : newSeed();
+  currentSessionId = newSessionId();
+  lastCampaign = { name: campaign, audience, objective, creatives, competitors, imageUrl: document.getElementById('campImageUrl').value.trim() };
+
+  document.getElementById('seedBadge').style.display = 'block';
+  document.getElementById('seedBadge').textContent = `Seed ${currentSeed} · shared transcript · moderator-controlled conversation`;
+  document.getElementById('resultsSubtitle').textContent = `${sessionMembers.length} members discussing "${campaign}"`;
+  document.getElementById('resultsFeed').innerHTML = '';
+  document.getElementById('moderationPanel').style.display = 'block';
+  document.getElementById('summaryPanel').style.display = 'none';
+  document.getElementById('postActions').style.display = 'none';
+  populateModeratorTargets();
+  addTurn({ type: 'system', text: `Session started. ${sessionMembers.length} participants are in the room.` });
+
+  for (const p of sessionMembers) {
+    await personaSpeak(p, 'Initial reaction to the campaign. Mention one point another participant could respond to.');
+  }
+}
+
+function populateModeratorTargets() {
+  const sel = document.getElementById('moderatorTarget');
+  if (!sel) return;
+  sel.innerHTML = sessionMembers.map(p => `<option value="${String(p.id)}">${escapeHtml(p.name)}</option>`).join('');
+}
+
+function setModeratorMode(mode) {
+  moderatorMode = mode;
+  ['Broadcast','Direct','Continue'].forEach(m => {
+    const btn = document.getElementById('mode' + m);
+    if (btn) btn.classList.toggle('on', mode.toLowerCase() === m.toLowerCase());
+  });
+  document.getElementById('moderatorTarget').style.display = mode === 'direct' ? 'block' : 'none';
+  document.getElementById('moderatorInput').placeholder = mode === 'continue'
+    ? 'Optional nudge, e.g. discuss CTA clarity or competitor comparison...'
+    : 'Type instruction, clarification, or question for the group...';
+}
+
+async function sendModeratorTurn() {
+  if (conversationEnded) return;
+  const input = document.getElementById('moderatorInput');
+  const text = input.value.trim();
+  const files = moderatorAttachedFiles.map(f => ({ ...f }));
+  if (!text && !files.length && moderatorMode !== 'continue') { toast('Type a moderator message or attach a file first.'); return; }
+  input.value = '';
+  moderatorAttachedFiles = [];
+  renderModeratorFileList();
+  if (moderatorMode === 'direct') {
+    const id = document.getElementById('moderatorTarget').value;
+    const p = sessionMembers.find(m => String(m.id) === String(id));
+    if (!p) return;
+    addTurn({ type: 'moderator', target: p.name, text: text || 'Please review the attached file(s).', files });
+    await personaSpeak(p, `Moderator asked you directly: ${text || 'Please review the attached file(s).'}${files.length ? ' Consider the attached file(s).' : ''}`);
+  } else if (moderatorMode === 'continue') {
+    if (text || files.length) {
+      addTurn({ type: 'moderator', text: text || 'Please continue using the attached file(s).', files });
+      await continueNaturally(text || 'Continue naturally and consider the attached file(s).', false);
+    } else {
+      await continueNaturally('');
+    }
+  } else {
+    addTurn({ type: 'moderator', text: text || 'Please review the attached file(s).', files });
+    for (const p of sessionMembers) {
+      await personaSpeak(p, `Moderator broadcast to the group: ${text || 'Please review the attached file(s).'}${files.length ? ' Consider the attached file(s).' : ''}`);
+    }
+  }
+}
+
+async function continueNaturally(nudge='', addNudgeTurn=true) {
+  if (conversationEnded) return;
+  const counts = new Map(sessionMembers.map(p => [String(p.id), 0]));
+  groupLog.filter(t => t.type === 'persona').forEach(t => counts.set(String(t.persona_id), (counts.get(String(t.persona_id)) || 0) + 1));
+  const next = [...sessionMembers].sort((a,b) => (counts.get(String(a.id)) || 0) - (counts.get(String(b.id)) || 0))[0];
+  if (!next) return;
+  if (nudge && addNudgeTurn) addTurn({ type: 'moderator', text: `Nudge: ${nudge}` });
+  await personaSpeak(next, nudge ? `Continue naturally, with this nudge: ${nudge}` : 'Continue the group conversation naturally by reacting to the latest point.');
+}
+
+async function endConversation() {
+  conversationEnded = true;
+  document.getElementById('moderationPanel').style.display = 'none';
+  addTurn({ type: 'system', text: 'Session ended by moderator.' });
+  await generateConversationSummary();
+  document.getElementById('postActions').style.display = 'flex';
+  document.getElementById('saveBtn').textContent = 'Save session';
+  document.getElementById('saveBtn').disabled = false;
+}
+
+async function generateConversationSummary() {
+  const prompt = `Analyse this focus group transcript and return a concise research debrief.
+
+Campaign:
+${JSON.stringify(lastCampaign, null, 2)}
+
+Participants:
+${sessionMembers.map(p => `${p.name} (${p.role}, ${p.workplace || 'no workplace'}, ${p.relationship || suggestRelationship(p)})`).join('\n')}
+
+Transcript:
+${transcriptText()}
+
+Include:
+1. Executive summary
+2. Key decision points with High/Medium/Low priority
+3. Notable exchanges
+4. Consensus and divergence
+5. Feedback by relationship type
+6. Watch list
+7. Moderator effectiveness note`;
+  try {
+    sessionSummary = await callModelText(prompt, 900);
+  } catch (e) {
+    sessionSummary = 'Summary could not be generated: ' + e.message;
+  }
+  document.getElementById('summaryText').textContent = sessionSummary;
+  document.getElementById('summaryPanel').style.display = 'block';
+}
+
+// ── Export ───────────────────────────────────────────────────────────────────
+function exportJSON() {
+  const payload = {
+    session_id: currentSessionId,
+    seed: currentSeed,
+    campaign: lastCampaign,
+    members: sessionMembers,
+    transcript: groupLog,
+    summary: sessionSummary,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'focus-group-transcript.json'; a.click();
+}
+
+function exportTranscriptHTML() {
+  const rows = groupLog.map(t => {
+    const files = t.files?.length ? `<br><small>Attachments: ${escapeHtml(t.files.map(f => `${f.kind || 'FILE'} ${f.name}`).join(', '))}</small>` : '';
+    return `<div style="margin:12px 0;padding:10px;border-left:3px solid ${t.type==='moderator'?'#5B4CF5':t.type==='system'?'#9898a8':'#16a34a'}"><strong>${escapeHtml(t.type === 'persona' ? t.name : t.type === 'moderator' ? 'Moderator' : 'System')}</strong><br>${escapeHtml(t.text || '')}${files}</div>`;
+  }).join('');
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Focus Group Transcript</title><style>body{font-family:Arial,sans-serif;max-width:900px;margin:40px auto;line-height:1.6;color:#111}h1,h2{margin-bottom:6px}.meta{color:#555}.summary{background:#f5f5f8;border:1px solid #ddd;padding:16px;border-radius:10px;white-space:pre-wrap}</style></head><body><h1>Focus Group Transcript</h1><p class="meta">${escapeHtml(lastCampaign?.name || 'Untitled')} · Seed ${currentSeed}</p><h2>Participants</h2><ul>${sessionMembers.map(p=>`<li>${escapeHtml(p.name)} — ${escapeHtml(p.role)}${p.workplace ? ' · ' + escapeHtml(p.workplace) : ''}</li>`).join('')}</ul><h2>Key Decision Points</h2><div class="summary">${escapeHtml(sessionSummary || 'No summary generated.')}</div><h2>Transcript</h2>${rows}</body></html>`;
+  const blob = new Blob([html], { type: 'text/html' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'focus-group-transcript.html'; a.click();
+}
+
+function restart() {
+  selected.clear(); results = []; groupLog = []; sessionMembers = []; sessionSummary = ''; conversationEnded = false;
+  moderatorAttachedFiles = [];
+  renderModeratorFileList();
+  currentSessionId = null; currentSeed = null; replayMode = false;  // fresh run next time
+  loadPersonas();
+  renderChips(); updateCount();
+  ['campName','campAudience','campObj','campCreatives','campCompetitors','campImageUrl'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+  campaignImageDataUrls = [];
+  const ip = document.getElementById('imgPreviews'); if (ip) ip.innerHTML = '';
+  const is = document.getElementById('imgStatus'); if (is) is.textContent = '';
+  const cif = document.getElementById('campImageFile'); if (cif) cif.value = '';
+  const bf = document.getElementById('briefFile'); if (bf) bf.value = '';
+  briefFiles = [];
+  const bfl = document.getElementById('briefFileList'); if (bfl) bfl.innerHTML = '';
+  const bs = document.getElementById('briefStatus'); if (bs) bs.textContent = '';
+  const bp = document.getElementById('briefProfile'); if (bp) bp.style.display = 'none';
+  document.getElementById('resultsFeed').innerHTML = '';
+  document.getElementById('moderationPanel').style.display = 'none';
+  document.getElementById('summaryPanel').style.display = 'none';
+  document.getElementById('summaryText').textContent = '';
+  document.getElementById('postActions').style.display = 'none';
+  loadSavedSessions();   // show all saved sessions on the build screen
+  goTo(0);
+}
+
+// ── Save & replay ──────────────────────────────────────────────────────────
+async function saveSession() {
+  const token = await getToken();
+  if (!token) { toast('Session expired — please sign in again'); return; }
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  try {
+    const res = await fetch(`${API_BASE}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({
+        session_id: currentSessionId,
+        seed: currentSeed,
+        campaign: lastCampaign,
+        members: sessionMembers,
+        results: [{
+          type: 'group_conversation',
+          transcript: groupLog,
+          summary: sessionSummary,
+        }],
+      }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    btn.textContent = 'Saved ✓';
+    toast('Session saved — see it under the Saved sessions tab');
+    goTo(4);   // jump to the Saved sessions tab (also refreshes the list)
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Save session';
+    toast('Save failed: ' + e.message);
+  }
+}
+
+async function loadSavedSessions() {
+  const token = await getToken();
+  if (!token) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/sessions`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    if (!res.ok) return;
+    const { sessions } = await res.json();
+    const list = document.getElementById('savedSessionsList');
+    const empty = document.getElementById('savedEmpty');
+    const countEl = document.getElementById('savedCount');
+    if (!sessions || !sessions.length) {
+      list.innerHTML = '';
+      if (empty) empty.style.display = 'block';
+      if (countEl) countEl.textContent = '';
+      return;
+    }
+    if (empty) empty.style.display = 'none';
+    // Newest first.
+    sessions.sort((a, b) => new Date(b.saved_at) - new Date(a.saved_at));
+    if (countEl) countEl.textContent =
+      sessions.length === 1 ? '· 1 saved' : `· ${sessions.length} saved`;
+    list.innerHTML = sessions.map(s => `
+      <div style="border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:14px;font-weight:600;line-height:1.3">${s.campaign_name}</div>
+        <div style="font-size:12px;color:var(--ink-mid)">${s.member_count} members · seed ${s.seed}</div>
+        <div style="font-size:11px;color:var(--ink-soft)">${new Date(s.saved_at).toLocaleString()}</div>
+        <button class="btn btn-primary" style="padding:6px 12px;font-size:12px;margin-top:2px" onclick="replaySession('${s.session_id}')">Reload this session</button>
+      </div>`).join('');
+  } catch { /* non-fatal */ }
+}
+
+async function replaySession(sessionId) {
+  const token = await getToken();
+  if (!token) { toast('Session expired — please sign in again'); return; }
+  try {
+    const res = await fetch(`${API_BASE}/api/sessions/${sessionId}`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const rec = await res.json();
+    replayMode = true;
+    currentSeed = rec.seed;
+    currentSessionId = rec.session_id;
+    results = rec.results;
+    sessionMembers = rec.members || [];
+    lastCampaign = rec.campaign;
+    renderSavedResults(rec);
+    goTo(3);
+    toast('Reloaded saved session — results are identical to the original run');
+  } catch (e) {
+    toast('Reload failed: ' + e.message);
+  }
+}
+
+function renderSavedResults(rec) {
+  const conversation = rec.results?.[0]?.type === 'group_conversation' ? rec.results[0] : null;
+  document.getElementById('resultsSubtitle').textContent =
+    conversation
+      ? `${(rec.members || []).length} members discussed "${rec.campaign.name || 'Untitled'}"`
+      : `${rec.results.length} members reviewed "${rec.campaign.name || 'Untitled'}"`;
+  const badge = document.getElementById('seedBadge');
+  badge.style.display = 'block';
+  badge.textContent = `Saved session · seed ${rec.seed} · loaded verbatim (no regeneration)`;
+  const feed = document.getElementById('resultsFeed');
+  feed.innerHTML = '';
+  document.getElementById('moderationPanel').style.display = 'none';
+  document.getElementById('summaryPanel').style.display = 'none';
+  if (conversation) {
+    groupLog = conversation.transcript || [];
+    sessionSummary = conversation.summary || '';
+    renderGroupLog();
+    if (sessionSummary) {
+      document.getElementById('summaryText').textContent = sessionSummary;
+      document.getElementById('summaryPanel').style.display = 'block';
+    }
+    document.getElementById('postActions').style.display = 'flex';
+    document.getElementById('saveBtn').textContent = 'Saved ✓';
+    document.getElementById('saveBtn').disabled = true;
+    return;
+  }
+  const cls = v => v >= 7 ? 's-hi' : v >= 5 ? 's-md' : 's-lo';
+  rec.results.forEach((r, idx) => {
+    const member = (rec.members || [])[idx] || {};
+    const [bg, c] = ac(member.id != null ? member.id : idx);
+    const card = document.createElement('div');
+    card.className = 'fb-card';
+    let scoresHtml = '';
+    if (r.visual != null) {
+      scoresHtml =
+        `<span class="score-pill ${cls(r.visual)}">Visual ${r.visual}/10</span>` +
+        `<span class="score-pill ${cls(r.message)}">Messaging ${r.message}/10</span>` +
+        `<span class="score-pill ${cls(r.cta)}">CTA ${r.cta}/10</span>` +
+        `<span class="score-pill ${cls(r.overall)}">Overall ${r.overall}/10</span>`;
+    }
+    card.innerHTML = `<div class="fb-head">
+      <div class="avatar-lg" style="background:${bg};color:${c};width:36px;height:36px;margin:0">${ini(r.persona)}</div>
+      <div><div class="p-name">${r.persona}</div><div class="p-role">${r.role}${member.loc ? ' · ' + member.loc : ''}</div></div>
+    </div>
+    <div class="fb-body">${(r.feedback || '').replace(/</g, '&lt;')}</div>
+    <div class="scores">${scoresHtml}</div>`;
+    feed.appendChild(card);
+  });
+  document.getElementById('postActions').style.display = 'flex';
+  document.getElementById('saveBtn').textContent = 'Saved ✓';
+  document.getElementById('saveBtn').disabled = true;
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
